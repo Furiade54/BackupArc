@@ -1,4 +1,4 @@
-import { Fragment, useId, useState, type FormEvent, type ReactNode } from 'react';
+import { Fragment, useEffect, useId, useState, type FormEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import type { ConfiguracionMssql } from '../../../shared/types/api.types';
 import type {
@@ -40,6 +40,11 @@ const OPCIONES_FRECUENCIA = [
 const VALOR_PERSONALIZADO = 'personalizado';
 const MINUTOS_POR_DIA = 1440;
 const MAX_FRECUENCIA_MINUTOS = 43200;
+
+// Ruta de red UNC: \\servidor\recurso (o //servidor/recurso).
+function esRutaUnc(valor: string): boolean {
+  return /^[\\/]{2}[^\\/]/.test(valor.trim());
+}
 
 type IdPaso = 'tipo' | 'ubicacion' | 'programacion' | 'opciones' | 'resumen';
 
@@ -174,6 +179,18 @@ export function NewBackupModal({ respaldo = null, alCerrar, alGuardado }: NewBac
     frecuencia === VALOR_PERSONALIZADO ? Number(minutosPersonalizados) : Number(frecuencia);
   const usaHoraFija = frecuenciaMinutos >= MINUTOS_POR_DIA;
   const esMssql = tipo === 'mssql';
+  const destinoEsUnc = esMssql && esRutaUnc(destino);
+
+  // Un destino UNC (red) suele pertenecer a otro equipo y la cuenta del
+  // servicio de SQL Server puede no tener permisos de escritura: se activa
+  // la copia temporal para que SQL escriba en local y la app copie al destino.
+  useEffect(() => {
+    if (destinoEsUnc) {
+      setUsarCopiaTemporal(true);
+      setTemporalAbierta(true);
+    }
+  }, [destinoEsUnc]);
+
   const retencionDias = Number(retencion);
   const fullCadaDiasNumero = Number(fullCadaDias);
   // Tres modos visibles: con fecha, sin fecha pero único, o nombre fijo.
@@ -688,6 +705,12 @@ export function NewBackupModal({ respaldo = null, alCerrar, alGuardado }: NewBac
                             ? `Debe existir en ${conexionMssql?.servidor}, no en este equipo. Créala allí antes del primer respaldo.`
                             : 'Ruta tal como la ve SQL Server. Debe existir y ser accesible por la cuenta del servicio.'}
                         </span>
+                        {destinoEsUnc && usarCopiaTemporal && (
+                          <span className="campo__ayuda">
+                            Destino de red detectado: se activó la copia temporal para que SQL Server
+                            escriba en una carpeta local y la app copie el .bak hasta esta ruta.
+                          </span>
+                        )}
                       </div>
                     </section>
 

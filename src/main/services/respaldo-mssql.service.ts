@@ -975,6 +975,7 @@ async function describirFalloBackup(
   baseDatos: string,
   archivo: string,
   error: unknown,
+  usarCopiaTemporal: boolean,
   prefijo = '',
 ): Promise<string> {
   const mensaje = mensajeErrorSql(error);
@@ -988,9 +989,19 @@ async function describirFalloBackup(
     extra = candidato && candidato.includes(nombre) ? candidato : null;
   }
 
+  // Error 5 (acceso denegado): SQL Server no puede escribir en la carpeta
+  // destino; sugerimos la copia temporal si la tarea aún no la usa.
+  const sinPermisos = /\b(?:operating system error|error del sistema operativo)\s*5\b/i.test(
+    `${mensaje} ${extra ?? ''}`,
+  );
+  const sugerencia =
+    sinPermisos && !usarCopiaTemporal
+      ? ' Sugerencia: activa "Respaldar a una carpeta temporal y luego copiar al destino" en la tarea para que SQL Server escriba en una carpeta local y la app copie el .bak a la ruta remota.'
+      : '';
+
   return `${prefijo}SQL Server no pudo respaldar "${baseDatos}": ${mensaje}${
     extra ? ` → ERRORLOG: ${extra}` : ''
-  } Verifica que la carpeta destino exista en el servidor y que la cuenta del servicio tenga permisos. Puede quedar un archivo incompleto en la ruta indicada.`;
+  } Verifica que la carpeta destino exista en el servidor y que la cuenta del servicio tenga permisos.${sugerencia} Puede quedar un archivo incompleto en la ruta indicada.`;
 }
 
 async function ejecutarBackup(
@@ -1110,7 +1121,13 @@ async function respaldarBase(
   try {
     await ejecutarBackup(pool, baseDatos, rutaBackup, etiqueta, tipo);
   } catch (error) {
-    const detalle = await describirFalloBackup(pool, baseDatos, rutaBackup, error);
+    const detalle = await describirFalloBackup(
+      pool,
+      baseDatos,
+      rutaBackup,
+      error,
+      respaldo.usarCopiaTemporal,
+    );
 
     // Un .bak a medias en la carpeta temporal no debe quedar ahí.
     await descartarTemporal();
@@ -1220,7 +1237,8 @@ async function respaldarBase(
   }
 
   // La compresión la hace la app: genera un .zip estable por base y reemplaza
-  // el anterior en cada ejecución. El .bak se conserva para SQL Server.
+  // el anterior en cada ejecución. Una vez comprimido, el .bak se elimina:
+  // la copia queda almacenada únicamente dentro del .zip.
   if (respaldo.comprimirBak) {
     const nombreZip = `${nombreArchivoSeguro(baseDatos)}.zip`;
     // Carpeta propia del .zip si se indicó; si no, junto al .bak.
@@ -1234,7 +1252,17 @@ async function respaldarBase(
       compresion = 'aplicada';
       archivoZip = rutaZip;
       tamanoZipBytes = infoZip.size;
-      detalles.push(`.bak comprimido en ${rutaZip}.`);
+
+      try {
+        await fs.rm(archivo, { force: true });
+        detalles.push(`.bak comprimido en ${rutaZip}; el .bak original se eliminó.`);
+      } catch (error) {
+        detalles.push(
+          `.bak comprimido en ${rutaZip}, pero no se pudo eliminar el .bak: ${
+            error instanceof Error ? error.message : String(error)
+          }`,
+        );
+      }
     } catch (error) {
       compresion = 'no aplicada';
 

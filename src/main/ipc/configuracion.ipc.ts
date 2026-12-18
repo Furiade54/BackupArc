@@ -59,8 +59,8 @@ export function obtenerConfiguracionAvanzada(): ConfiguracionAvanzada {
     siempreVisible: leerBooleano(CLAVES_CONFIGURACION.siempreVisible, false),
     iniciarConSistema: app.isPackaged
       ? inicioAutomaticoActivo()
-      : leerBooleano(CLAVES_CONFIGURACION.iniciarConSistema, false),
-    iniciarMinimizado: leerBooleano(CLAVES_CONFIGURACION.iniciarMinimizado, false),
+      : leerBooleano(CLAVES_CONFIGURACION.iniciarConSistema, true),
+    iniciarMinimizado: leerBooleano(CLAVES_CONFIGURACION.iniciarMinimizado, true),
     mostrarAvisos: leerBooleano(CLAVES_CONFIGURACION.mostrarAvisos, true),
     mantenerEnSegundoPlano: leerBooleano(CLAVES_CONFIGURACION.mantenerEnSegundoPlano, true),
     buscarActualizaciones: leerBooleano(CLAVES_CONFIGURACION.buscarActualizaciones, true),
@@ -95,13 +95,16 @@ function inicioAutomaticoActivo(): boolean {
 }
 
 export function sincronizarInicioAutomatico(): void {
-  if (!inicioAutomaticoActivo()) {
+  if (!app.isPackaged) {
     return;
   }
 
-  // Refresca el registro para que el arranque con Windows incluya el
-  // argumento que mantiene la ventana oculta en la bandeja.
-  app.setLoginItemSettings(opcionesInicioAutomatico(true));
+  // Por defecto la app arranca con el sistema; solo se desactiva si el
+  // usuario lo indicó explícitamente. Así el registro de Windows siempre
+  // incluye el argumento que mantiene la ventana oculta en la bandeja.
+  const activo = leerBooleano(CLAVES_CONFIGURACION.iniciarConSistema, true);
+
+  app.setLoginItemSettings(opcionesInicioAutomatico(activo));
 }
 
 function actualizarConfiguracion(

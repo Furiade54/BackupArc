@@ -47,7 +47,7 @@ export function crearVentanaPrincipal(): BrowserWindow {
   const inicioOculto = process.argv.includes(ARGUMENTO_INICIO_OCULTO);
   const iniciarMinimizado =
     inicioOculto ||
-    obtenerPreferenciaConDefecto(CLAVES_CONFIGURACION.iniciarMinimizado, '0') === '1';
+    obtenerPreferenciaConDefecto(CLAVES_CONFIGURACION.iniciarMinimizado, '1') === '1';
   const siempreVisible =
     obtenerPreferenciaConDefecto(CLAVES_CONFIGURACION.siempreVisible, '0') === '1';
 

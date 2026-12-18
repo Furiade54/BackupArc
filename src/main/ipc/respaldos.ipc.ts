@@ -36,7 +36,8 @@ import { validarRemitente } from './remitente';
 
 const MAX_NOMBRE = 80;
 const MAX_RUTA = 500;
-const MAX_BASES_DATOS = 100;
+const MAX_BASES_DATOS = 1000;
+const MAX_LONGITUD_BASES_DATOS = 150_000;
 const MAX_NOMBRE_BASE = 128;
 const MAX_FRECUENCIA_MINUTOS = 43_200;
 const MAX_RETENCION_DIAS = 3650;
@@ -189,7 +190,7 @@ function validarFullCadaDias(valor: unknown): number {
 
 // Las tareas MSSQL guardan en "origen" un arreglo JSON con las bases elegidas.
 function validarBasesDatos(valor: unknown): string {
-  if (typeof valor !== 'string' || valor.length === 0 || valor.length > 8000) {
+  if (typeof valor !== 'string' || valor.length === 0 || valor.length > MAX_LONGITUD_BASES_DATOS) {
     throw new Error('La lista de bases de datos no es válida.');
   }
 
